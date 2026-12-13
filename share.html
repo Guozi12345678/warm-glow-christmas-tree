@@ -9,8 +9,8 @@
   main { width:min(100%,28rem); padding:clamp(20px,6vw,36px); border:1px solid #a8895c70; border-radius:18px; background:#241b26 }
   h1 { margin:0 0 24px; font-size:1.55rem }
   label { display:block; margin:16px 0 6px }
-  input,button { width:100%; min-height:44px; border-radius:8px; font:inherit }
-  input { border:1px solid #947c59; padding:10px 12px; background:#19141b; color:inherit }
+  input,select,button { width:100%; min-height:44px; border-radius:8px; font:inherit }
+  input,select { border:1px solid #947c59; padding:10px 12px; background:#19141b; color:inherit }
   button { margin-top:12px; border:0; padding:10px 12px; background:#ead5a1; color:#302318; cursor:pointer }
   a { display:inline-block; color:inherit; margin-top:12px }
   #status { min-height:1.5em; margin:.65rem 0 0 }
@@ -20,6 +20,13 @@
   <form id="card-form">
     <label for="name">收件人名字</label>
     <input id="name" maxlength="30" required>
+    <label for="theme">圣诞树配色</label>
+    <select id="theme">
+      <option value="cream">奶黄色</option>
+      <option value="ice">冰蓝银白</option>
+      <option value="rose">玫瑰粉</option>
+      <option value="mint">薄荷绿</option>
+    </select>
     <button>生成链接</button>
   </form>
   <section id="result" hidden>
@@ -33,6 +40,7 @@
 <script>
   const form=document.querySelector('#card-form');
   const nameField=document.querySelector('#name');
+  const themeField=document.querySelector('#theme');
   const result=document.querySelector('#result');
   const urlField=document.querySelector('#url');
   const preview=document.querySelector('#preview');
@@ -41,6 +49,7 @@
     nameField.setCustomValidity('');
     result.hidden=true;
   });
+  themeField.addEventListener('change',()=>{result.hidden=true;});
   form.addEventListener('submit',event=>{
     event.preventDefault();
     const name=nameField.value.trim();
@@ -50,7 +59,7 @@
       return;
     }
     const url=new URL('./',location.href);
-    url.hash=new URLSearchParams({to:name}).toString();
+    url.hash=new URLSearchParams({to:name,theme:themeField.value}).toString();
     urlField.value=preview.href=url.href;
     status.textContent='';
     result.hidden=false;
