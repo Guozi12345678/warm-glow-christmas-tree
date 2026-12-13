@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>生成专属圣诞树链接</title>
+<style>
+  * { box-sizing:border-box }
+  body { margin:0; min-height:100svh; display:grid; place-items:center; padding:24px; background:radial-gradient(ellipse at top,#49332d,#1b1521 65%); color:#fff1cc; font:16px system-ui,sans-serif }
+  main { width:min(100%,28rem); padding:clamp(20px,6vw,36px); border:1px solid #a8895c70; border-radius:18px; background:#241b26 }
+  h1 { margin:0 0 24px; font-size:1.55rem }
+  label { display:block; margin:16px 0 6px }
+  input,button { width:100%; min-height:44px; border-radius:8px; font:inherit }
+  input { border:1px solid #947c59; padding:10px 12px; background:#19141b; color:inherit }
+  button { margin-top:12px; border:0; padding:10px 12px; background:#ead5a1; color:#302318; cursor:pointer }
+  a { display:inline-block; color:inherit; margin-top:12px }
+  #status { min-height:1.5em; margin:.65rem 0 0 }
+</style>
+<main>
+  <h1>生成专属圣诞树链接</h1>
+  <form id="card-form">
+    <label for="name">收件人名字</label>
+    <input id="name" maxlength="30" required>
+    <button>生成链接</button>
+  </form>
+  <section id="result" hidden>
+    <label for="url">发给对方的链接</label>
+    <input id="url" readonly>
+    <button type="button" id="copy">复制链接</button>
+    <a id="preview" target="_blank" rel="noopener">预览对方看到的页面</a>
+    <p id="status" role="status"></p>
+  </section>
+</main>
+<script>
+  const form=document.querySelector('#card-form');
+  const nameField=document.querySelector('#name');
+  const result=document.querySelector('#result');
+  const urlField=document.querySelector('#url');
+  const preview=document.querySelector('#preview');
+  const status=document.querySelector('#status');
+  nameField.addEventListener('input',()=>{
+    nameField.setCustomValidity('');
+    result.hidden=true;
+  });
+  form.addEventListener('submit',event=>{
+    event.preventDefault();
+    const name=nameField.value.trim();
+    if(!name){
+      nameField.setCustomValidity('请输入收件人名字');
+      nameField.reportValidity();
+      return;
+    }
+    const url=new URL('./',location.href);
+    url.hash=new URLSearchParams({to:name}).toString();
+    urlField.value=preview.href=url.href;
+    status.textContent='';
+    result.hidden=false;
+  });
+  document.querySelector('#copy').addEventListener('click',async()=>{
+    try{
+      await navigator.clipboard.writeText(urlField.value);
+      status.textContent='链接已复制';
+    }catch{
+      urlField.select();
+      status.textContent='请复制选中的链接';
+    }
+  });
+</script>
+</html>
