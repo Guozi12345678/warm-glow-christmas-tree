@@ -6,7 +6,12 @@
 <style>
   * { box-sizing:border-box }
   body { margin:0; min-height:100svh; display:grid; place-items:center; padding:24px; background:radial-gradient(ellipse at top,#49332d,#1b1521 65%); color:#fff1cc; font:16px system-ui,sans-serif }
-  main { width:min(100%,28rem); padding:clamp(20px,6vw,36px); border:1px solid #a8895c70; border-radius:18px; background:#241b26 }
+  main { width:min(100%,64rem); padding:clamp(20px,6vw,36px); border:1px solid #a8895c70; border-radius:18px; background:#241b26 }
+  .layout { display:grid; gap:24px; grid-template-columns:minmax(0,19rem) minmax(0,1fr); align-items:start }
+  @media (max-width:700px) { .layout { grid-template-columns:1fr } .scene { grid-row:1 } }
+  .scene h2 { margin:0 0 9px; font-size:1rem; font-weight:500 }
+  iframe { display:block; width:100%; aspect-ratio:16/9; border:1px solid #a8895c70; border-radius:10px; background:#19141b }
+  #custom-color { width:6rem; padding:4px 7px; cursor:pointer }
   h1 { margin:0 0 24px; font-size:1.55rem }
   label { display:block; margin:16px 0 6px }
   input,select,button { width:100%; min-height:44px; border-radius:8px; font:inherit }
@@ -17,6 +22,8 @@
 </style>
 <main>
   <h1>生成专属圣诞树链接</h1>
+  <div class="layout">
+  <div>
   <form id="card-form">
     <label for="name">收件人名字</label>
     <input id="name" maxlength="30" required>
@@ -26,7 +33,12 @@
       <option value="ice">冰蓝银白</option>
       <option value="rose">玫瑰粉</option>
       <option value="mint">薄荷绿</option>
+      <option value="custom">自定义配色</option>
     </select>
+    <div id="custom-controls" hidden>
+      <label for="custom-color">自定义颜色</label>
+      <input id="custom-color" type="color" value="#ead5a1">
+    </div>
     <button>生成链接</button>
   </form>
   <section id="result" hidden>
@@ -36,6 +48,12 @@
     <a id="preview" target="_blank" rel="noopener">预览对方看到的页面</a>
     <p id="status" role="status"></p>
   </section>
+  </div>
+  <section class="scene">
+    <h2>实时预览</h2>
+    <iframe id="scene" title="圣诞树实时预览" src="./?preview=1"></iframe>
+  </section>
+  </div>
 </main>
 <script>
   const form=document.querySelector('#card-form');
@@ -45,11 +63,30 @@
   const urlField=document.querySelector('#url');
   const preview=document.querySelector('#preview');
   const status=document.querySelector('#status');
+  const customControls=document.querySelector('#custom-controls');
+  const colorField=document.querySelector('#custom-color');
+  const scene=document.querySelector('#scene');
+  function options(){
+    const params=new URLSearchParams({to:nameField.value.trim(),theme:themeField.value});
+    if(themeField.value==='custom')params.set('color',colorField.value);
+    return params.toString();
+  }
+  function updatePreview(){
+    scene.contentWindow.postMessage({cardOptions:options()},location.origin);
+  }
+  function updateControls(){
+    customControls.hidden=themeField.value!=='custom';
+    result.hidden=true;
+    updatePreview();
+  }
+  scene.addEventListener('load',updatePreview);
+  colorField.addEventListener('input',updateControls);
+  colorField.addEventListener('change',updateControls);
   nameField.addEventListener('input',()=>{
     nameField.setCustomValidity('');
-    result.hidden=true;
+    updateControls();
   });
-  themeField.addEventListener('change',()=>{result.hidden=true;});
+  themeField.addEventListener('change',updateControls);
   form.addEventListener('submit',event=>{
     event.preventDefault();
     const name=nameField.value.trim();
@@ -59,7 +96,7 @@
       return;
     }
     const url=new URL('./',location.href);
-    url.hash=new URLSearchParams({to:name,theme:themeField.value}).toString();
+    url.hash=options();
     urlField.value=preview.href=url.href;
     status.textContent='';
     result.hidden=false;
