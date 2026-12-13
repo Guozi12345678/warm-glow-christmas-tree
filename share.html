@@ -19,6 +19,8 @@
   textarea { min-height:7rem; resize:vertical; line-height:1.5 }
   button { margin-top:12px; border:0; padding:10px 12px; background:#ead5a1; color:#302318; cursor:pointer }
   a { display:inline-block; color:inherit; margin-top:12px }
+  #postcard { display:block; width:min(100%,18rem); margin:12px auto 0; border-radius:10px }
+  #postcard:not([src]), [hidden] { display:none }
   #status { min-height:1.5em; margin:.65rem 0 0 }
 </style>
 <main>
@@ -76,6 +78,9 @@
   <section id="result" hidden>
     <label for="url">发给对方的链接</label>
     <input id="url" readonly>
+    <button type="button" id="make-card">生成二维码贺卡</button>
+    <img id="postcard" alt="专属圣诞树二维码贺卡">
+    <a id="save-card" download="圣诞树贺卡.png" hidden>保存贺卡图片</a>
     <button type="button" id="copy">复制链接</button>
     <a id="preview" target="_blank" rel="noopener">预览对方看到的页面</a>
     <p id="status" role="status"></p>
@@ -95,6 +100,13 @@
   const urlField=document.querySelector('#url');
   const preview=document.querySelector('#preview');
   const status=document.querySelector('#status');
+  const postcard=document.querySelector('#postcard');
+  const saveCard=document.querySelector('#save-card');
+  const makeCard=document.querySelector('#make-card');
+  function clearPostcard(){
+    postcard.removeAttribute('src');
+    saveCard.hidden=true;
+  }
   const customControls=document.querySelector('#custom-controls');
   const colorField=document.querySelector('#custom-color');
   const scene=document.querySelector('#scene');
@@ -130,6 +142,7 @@
   function updateControls(){
     customControls.hidden=themeField.value!=='custom';
     result.hidden=true;
+    clearPostcard();
     updatePreview();
   }
   scene.addEventListener('load',updatePreview);
@@ -161,7 +174,32 @@
     url.hash=options();
     urlField.value=preview.href=url.href;
     status.textContent='';
+    clearPostcard();
     result.hidden=false;
+  });
+  makeCard.addEventListener('click',async()=>{
+    const cardUrl=urlField.value;
+    const cardOptions=options();
+    const name=nameField.value.trim();
+    makeCard.disabled=true;
+    try{
+      const {createPostcard}=await import('./postcard.js');
+      if(result.hidden || urlField.value!==cardUrl)return;
+      const view=scene.contentWindow;
+      view.applyCardOptions(cardOptions);
+      const tree=view.document.querySelector('canvas');
+      if(!tree || typeof view.drawNoel!=='function')throw Error('Preview is loading');
+      view.drawNoel(17);
+      const filter=view.getComputedStyle(tree).filter;
+      const card=createPostcard(tree,filter,name,cardUrl);
+      postcard.src=saveCard.href=card;
+      saveCard.hidden=false;
+      status.textContent='保存图片后，就可以把贺卡发给对方。';
+    }catch{
+      status.textContent='贺卡暂未生成，请等预览加载后再试。';
+    }finally{
+      makeCard.disabled=false;
+    }
   });
   document.querySelector('#copy').addEventListener('click',async()=>{
     try{
