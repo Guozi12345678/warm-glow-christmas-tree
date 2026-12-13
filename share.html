@@ -184,7 +184,7 @@
     const message=messageField.value.trim();
     makeCard.disabled=true;
     try{
-      const {createPostcard}=await import('./postcard.js');
+      const {createPostcard}=await import('./postcard.js?v=2');
       if(result.hidden || urlField.value!==cardUrl)return;
       const view=scene.contentWindow;
       view.applyCardOptions(cardOptions);
