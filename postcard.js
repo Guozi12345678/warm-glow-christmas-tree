@@ -1,10 +1,31 @@
 import { qrcode } from './vendor/qrcode.mjs';
 
-export function createPostcard(canvas, filter, name, url) {
+function wrapMessage(ctx, message) {
+  return message.trim().split(/\r?\n/).flatMap(paragraph=>{
+    const lines=[];
+    let line='';
+    for(const character of paragraph){
+      if(line && ctx.measureText(line+character).width>758){
+        lines.push(line.trimEnd());
+        line='';
+      }
+      if(line || !/\s/.test(character))line+=character;
+    }
+    if(line.trim())lines.push(line.trimEnd());
+    return lines;
+  });
+}
+
+export function createPostcard(canvas, filter, name, message, url) {
   const card = document.createElement('canvas');
   card.width = 900;
-  card.height = 1480;
   const ctx = card.getContext('2d');
+  const greetingFont = '29px system-ui, sans-serif';
+  ctx.font = greetingFont;
+  let lines = wrapMessage(ctx, message);
+  if(lines.length>8)lines=wrapMessage(ctx,message.replace(/\s+/g,' '));
+  const greetingHeight = lines.length ? 20 + lines.length * 42 : 0;
+  card.height = 1480 + greetingHeight;
   ctx.fillStyle = '#1c1623';
   ctx.fillRect(0, 0, card.width, card.height);
 
@@ -28,6 +49,9 @@ export function createPostcard(canvas, filter, name, url) {
   ctx.fillText('Merry Christmas', 450, 861, 784);
   ctx.font = '36px system-ui, sans-serif';
   ctx.fillText('To ' + name, 450, 921, 770);
+  ctx.font = greetingFont;
+  ctx.fillStyle = '#f4e3c4';
+  lines.forEach((line,i)=>ctx.fillText(line,450,971+i*42));
 
   const qr = qrcode(0, 'M');
   qr.addData(url);
@@ -36,7 +60,7 @@ export function createPostcard(canvas, filter, name, url) {
   const cell = Math.floor(462 / (modules + 8));
   const size = (modules + 8) * cell;
   const left = Math.floor((900 - size) / 2);
-  const top = 950 + Math.floor((462 - size) / 2);
+  const top = 950 + greetingHeight + Math.floor((462 - size) / 2);
   ctx.fillStyle = '#fff';
   ctx.fillRect(left, top, size, size);
   ctx.fillStyle = '#161616';
@@ -49,6 +73,6 @@ export function createPostcard(canvas, filter, name, url) {
   }
   ctx.fillStyle = '#f4e3c4';
   ctx.font = '27px system-ui, sans-serif';
-  ctx.fillText('扫码打开互动圣诞树', 450, 1450);
+  ctx.fillText('用手机相机扫码打开互动圣诞树', 450, card.height - 30);
   return card.toDataURL('image/png');
 }

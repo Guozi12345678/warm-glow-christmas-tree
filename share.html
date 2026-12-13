@@ -181,6 +181,7 @@
     const cardUrl=urlField.value;
     const cardOptions=options();
     const name=nameField.value.trim();
+    const message=messageField.value.trim();
     makeCard.disabled=true;
     try{
       const {createPostcard}=await import('./postcard.js');
@@ -191,10 +192,10 @@
       if(!tree || typeof view.drawNoel!=='function')throw Error('Preview is loading');
       view.drawNoel(17);
       const filter=view.getComputedStyle(tree).filter;
-      const card=createPostcard(tree,filter,name,cardUrl);
+      const card=createPostcard(tree,filter,name,message,cardUrl);
       postcard.src=saveCard.href=card;
       saveCard.hidden=false;
-      status.textContent='保存图片后，就可以把贺卡发给对方。';
+      status.textContent='保存图片后可直接发送。看互动版请用手机相机扫码。';
     }catch{
       status.textContent='贺卡暂未生成，请等预览加载后再试。';
     }finally{
