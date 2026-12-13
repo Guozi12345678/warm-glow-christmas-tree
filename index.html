@@ -593,10 +593,10 @@ function draw(t) {
   ctx.scale(scale,1);
   text(dedication,0,0,'25px'+han,'#fffaed',fade(11.15,12,t));
   ctx.restore();
-  const lines=['圣诞快乐！','但愿这个冬天，爱与好运同在，','在无法预料的未来里，','我们平安就好。'];
-  lines.forEach((line,i)=>{
+  greetingLines.forEach((line,i)=>{
     const progress=clamp((t-12-i*.45)/.59);
-    text(line.slice(0,Math.ceil(line.length*progress)),1560,454+39*i,'23px'+han,'#f8ebd3',fade(0,.33,progress));
+    const visible=Array.from(line).slice(0,Math.ceil(Array.from(line).length*progress)).join('');
+    text(visible,1560,454+35*i,greetingFont,'#f8ebd3',fade(0,.33,progress));
   });
   ctx.restore();
   text('祝眉目舒展，顺问冬安。',150,913,'25px'+han,'#f8ebd3',fade(14,15.1,t));
@@ -610,6 +610,30 @@ const viewOptions=new URLSearchParams(location.search);
 const renderMode=viewOptions.has('render');
 const previewMode=viewOptions.has('preview');
 let dedication;
+let greetingLines=[];
+const greetingFont='23px "PingFang SC", "Microsoft YaHei", sans-serif';
+const defaultGreeting='圣诞快乐！\n但愿这个冬天，爱与好运同在，\n在无法预料的未来里，\n我们平安就好。';
+
+function wrapGreeting(message){
+  ctx.save();
+  ctx.font=greetingFont;
+  const wrap=content=>content.split(/\r?\n/).flatMap(paragraph=>{
+    const lines=[];
+    let line='';
+    for(const char of paragraph){
+      if(line && ctx.measureText(line+char).width>470){
+        lines.push(line.trimEnd());
+        line='';
+      }
+      line+=line || !/\s/.test(char)?char:'';
+    }
+    return [...lines,line.trimEnd()];
+  });
+  const lines=wrap(message);
+  const fitted=lines.length>8?wrap(message.replace(/\s+/g,' ')):lines;
+  ctx.restore();
+  return fitted;
+}
 
 function tintFilter(hex){
   const [r,g,b]=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255);
@@ -624,6 +648,8 @@ function tintFilter(hex){
 function applyCardOptions(hash){
   const options=new URLSearchParams(hash);
   const name=options.get('to')?.trim();
+  const message=Array.from(options.get('message')??defaultGreeting).slice(0,140).join('').trim();
+  greetingLines=wrapGreeting(message);
   const theme=options.get('theme');
   const color=options.get('color');
   dedication='To '+(name ? Array.from(name).slice(0,30).join('') : '亲爱的你');

@@ -14,8 +14,9 @@
   #custom-color { width:6rem; padding:4px 7px; cursor:pointer }
   h1 { margin:0 0 24px; font-size:1.55rem }
   label { display:block; margin:16px 0 6px }
-  input,select,button { width:100%; min-height:44px; border-radius:8px; font:inherit }
-  input,select { border:1px solid #947c59; padding:10px 12px; background:#19141b; color:inherit }
+  input,select,textarea,button { width:100%; min-height:44px; border-radius:8px; font:inherit }
+  input,select,textarea { border:1px solid #947c59; padding:10px 12px; background:#19141b; color:inherit }
+  textarea { min-height:7rem; resize:vertical; line-height:1.5 }
   button { margin-top:12px; border:0; padding:10px 12px; background:#ead5a1; color:#302318; cursor:pointer }
   a { display:inline-block; color:inherit; margin-top:12px }
   #status { min-height:1.5em; margin:.65rem 0 0 }
@@ -39,6 +40,37 @@
       <label for="custom-color">自定义颜色</label>
       <input id="custom-color" type="color" value="#ead5a1">
     </div>
+    <label for="wording">祝福模板</label>
+    <select id="wording">
+      <optgroup label="通用祝福">
+        <option value="0">温柔平安</option>
+        <option value="1">岁末好运</option>
+        <option value="2">温暖冬日</option>
+      </optgroup>
+      <optgroup label="恋人和喜欢的人">
+        <option value="3">写给恋人</option>
+        <option value="4">写给喜欢的人</option>
+        <option value="5">写给异地的恋人</option>
+      </optgroup>
+      <optgroup label="朋友和同学">
+        <option value="6">写给挚友</option>
+        <option value="7">写给很久没见的朋友</option>
+        <option value="8">写给同学</option>
+      </optgroup>
+      <optgroup label="家人和长辈">
+        <option value="9">写给爸妈</option>
+        <option value="10">写给兄弟姐妹</option>
+        <option value="11">写给长辈</option>
+      </optgroup>
+      <optgroup label="同事和老师">
+        <option value="12">写给同事</option>
+        <option value="13">写给老师</option>
+        <option value="14">写给合作伙伴</option>
+      </optgroup>
+      <option value="custom">自己写</option>
+    </select>
+    <label for="message">祝福文案</label>
+    <textarea id="message" maxlength="140" rows="4" placeholder="写下想对对方说的话"></textarea>
     <button>生成链接</button>
   </form>
   <section id="result" hidden>
@@ -66,9 +98,30 @@
   const customControls=document.querySelector('#custom-controls');
   const colorField=document.querySelector('#custom-color');
   const scene=document.querySelector('#scene');
+  const wording=document.querySelector('#wording');
+  const messageField=document.querySelector('#message');
+  const greetings=[
+  "圣诞快乐！\n但愿这个冬天，爱与好运同在，\n在无法预料的未来里，\n我们平安就好。",
+  "圣诞快乐！愿今年的遗憾轻轻翻篇，明年的好消息一件接一件。",
+  "愿这个冬天有热茶、有好梦，也有可以慢慢说话的人。圣诞快乐！",
+  "又过了一个可以和你说圣诞快乐的冬天。愿往后的每一年，我都能把最先亮起来的那颗星指给你看。",
+  "看到这棵亮起来的树，就想把它送给你。圣诞快乐，也希望下次见面的时候，我能亲口说给你听。",
+  "今天没法一起看灯，那就隔着屏幕看同一棵树吧。祝你圣诞快乐，下次见面抱久一点。",
+  "圣诞快乐！谢谢你听我说了那么多废话，也陪我度过了那么多难熬的日子。明年继续见面，继续聊天。",
+  "好久没见了。今年一看到圣诞灯，还是会想起我们一起过的那些冬天。祝你平安开心，也盼下次见面。",
+  "圣诞快乐！愿作业和考试顺利收尾，假期睡到自然醒。等有空再一起吃顿好吃的！",
+  "爸妈，圣诞快乐！天冷了记得添衣。愿你们每天吃得香、睡得好，过几天我回家陪你们吃饭。",
+  "圣诞快乐！平时嘴上嫌弃你，遇到好东西还是会给你留一份。这棵树也有你的一份。",
+  "祝您圣诞快乐，身体安康。愿冬日有家人相伴，三餐四季都过得舒心。",
+  "圣诞快乐！谢谢你这一年的并肩和照应。愿假期好好休息，来年的工作顺心，生活也有更多好消息。",
+  "老师，圣诞快乐！谢谢您这一年的耐心指点。祝您假期愉快，新的一年平安顺遂。",
+  "感谢这一年的信任与合作。祝您圣诞快乐、假期愉快，也期待来年继续携手。"
+];
+  messageField.value=greetings[0];
   function options(){
     const params=new URLSearchParams({to:nameField.value.trim(),theme:themeField.value});
     if(themeField.value==='custom')params.set('color',colorField.value);
+    params.set('message',messageField.value.trim());
     return params.toString();
   }
   function updatePreview(){
@@ -80,6 +133,15 @@
     updatePreview();
   }
   scene.addEventListener('load',updatePreview);
+  wording.addEventListener('change',()=>{
+    if(wording.value==='custom')messageField.focus();
+    else messageField.value=greetings[Number(wording.value)];
+    updateControls();
+  });
+  messageField.addEventListener('input',()=>{
+    wording.value='custom';
+    updateControls();
+  });
   colorField.addEventListener('input',updateControls);
   colorField.addEventListener('change',updateControls);
   nameField.addEventListener('input',()=>{
