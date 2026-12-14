@@ -60,7 +60,7 @@ function plane(y) {
 let seed = 121225;
 const rand = () => ((seed = (Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
 // Recolor the scene materials in HSL so the selected hue is used directly.
-const palettePresets={ice:'#9cd3fa',rose:'#eda6b9',mint:'#93ddc1'};
+const palettePresets={starlight:'#a9b9ee',ice:'#9cd3fa',rose:'#eda6b9',mint:'#93ddc1'};
 const needleReference=(217+154)/510;
 let palette=null;
 let activeColor;
@@ -427,7 +427,115 @@ function drawSky(t){
   }
   ctx.restore();
 }
+function starburst(x,y,r,alpha){
+  ctx.globalAlpha=alpha;
+  ctx.fillStyle=tone('#fffaed');
+  ctx.beginPath();
+  for(let point=0;point<8;point++){
+    const a=point*TAU/8-Math.PI/2;
+    const length=point%2?r*.22:r;
+    ctx.lineTo(x+Math.cos(a)*length,y+Math.sin(a)*length);
+  }
+  ctx.closePath();ctx.fill();
+}
+
+function drawStarScene(t){
+  ctx.globalAlpha=1;
+  ctx.globalCompositeOperation='source-over';
+  drawSky(t);
+  const dark=ctx.createLinearGradient(0,0,0,H);
+  dark.addColorStop(0,'rgba(9,14,42,.61)');
+  dark.addColorStop(.62,'rgba(11,17,44,.25)');
+  dark.addColorStop(1,'rgba(5,9,24,.55)');
+  ctx.fillStyle=dark;ctx.fillRect(0,0,W,H);
+  ctx.globalCompositeOperation='lighter';
+
+  // A crescent and sparse constellation stay fixed as the tree revolves.
+  dot(438,280,292,.23,1);
+  ctx.globalAlpha=.82;
+  ctx.fillStyle=tone('#fff1cc');
+  ctx.beginPath();
+  ctx.arc(438,280,63,-1.74,1.56,true);
+  ctx.bezierCurveTo(393,318,399,251,427,218);
+  ctx.closePath();ctx.fill();
+  const constellation=[[242,420],[320,380],[386,437],[470,416],[555,491],[620,455]];
+  ctx.globalAlpha=.18;
+  ctx.strokeStyle=tone('#ead5a1');ctx.lineWidth=1.15;
+  ctx.beginPath();
+  for(const [x,y] of constellation)ctx.lineTo(x,y);
+  ctx.stroke();
+  constellation.forEach(([x,y],i)=>{
+    const twinkle=.68+.22*Math.sin(t*1.6+i*2.1);
+    dot(x,y,22,.48*twinkle,2);
+    starburst(x,y,i===2?8:4,twinkle);
+  });
+
+  const formed=fade(.15,5.1,t);
+  const glow=fade(.1,1,t);
+  ctx.save();plane(866);
+  dot(0,0,840,.10*glow,0);
+  ctx.strokeStyle=tone('#eee1c6');ctx.lineWidth=1.3;
+  for(let ring=0;ring<3;ring++){
+    ctx.globalAlpha=(.25-.058*ring)*glow;
+    ctx.beginPath();ctx.arc(0,0,300+46*ring,0,TAU);ctx.stroke();
+  }
+  for(let i=0;i<64;i++){
+    const a=i*TAU/64+t*.043;
+    dot(392*Math.cos(a),392*Math.sin(a),i%8===0?13:5,glow*.7,2);
+  }
+  ctx.restore();
+
+  for(const p of particles){
+    const visible=fade(p.h-.13,p.h+.03,formed)*glow;
+    if(!visible)continue;
+    const radius=331*Math.pow(1-p.h,.88)*p.r;
+    const angle=p.a+.22*Math.sin(p.h*8+p.p);
+    const x=radius*Math.sin(angle), z=radius*Math.cos(angle);
+    const front=proximity(angle,radius);
+    const light=.64+.36*Math.sin(p.p+t*(1.35+.70*p.rise));
+    dot(...project(x,819-630*p.h,z),(p.s*.76+1)*mix(.8,1.23,front),
+      visible*light*mix(.25,.85,front),p.c%3);
+  }
+
+  // Two ribbons of starlight spiral around the particle canopy.
+  for(let strand=0;strand<2;strand++){
+    for(let i=0;i<520;i++){
+      const u=i/519;
+      if(u>formed)break;
+      const angle=u*TAU*4.35+strand*Math.PI;
+      const radius=338*Math.pow(1-u,.87);
+      const front=proximity(angle,radius);
+      const light=.57+.43*Math.cos(t*2.5-u*TAU*3+strand*.7);
+      const [x,y]=project(Math.sin(angle)*radius,828-639*u,Math.cos(angle)*radius);
+      dot(x,y,(strand?8:16)*mix(.7,1.35,front),mix(.16,.71,front)*light,strand?2:0);
+      if(i%47===0)starburst(x,y,5.5+6*front,front*light*.78);
+    }
+  }
+  for(let i=0;i<3;i++){
+    const head=(t*.14+i/3)%1;
+    for(let tail=11;tail>=0;tail--){
+      const u=head-tail*.003;
+      if(u<0 || u>formed)continue;
+      const a=u*TAU*4.35;
+      const radius=338*Math.pow(1-u,.87);
+      const opacity=(1-tail/12)*fade(0,.055,u)*(1-fade(.94,1,u));
+      const point=project(Math.sin(a)*radius,828-639*u,Math.cos(a)*radius);
+      dot(...point,tail===0?37:13,opacity*mix(.35,.92,proximity(a,radius)),2);
+    }
+  }
+  const [x,y]=project(0,171,0);
+  const topper=fade(.86,1,formed);
+  dot(x,y,171+31*Math.sin(t*1.65),topper*.58,2);
+  starburst(x,y,32,topper);
+  starburst(x,y,15,topper);
+  drawGreeting(t+6);
+}
+
 function draw(t) {
+  if(starDesign){
+    drawStarScene(t);
+    return;
+  }
   ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';
   drawSky(t);
   ctx.globalCompositeOperation='lighter';
@@ -628,6 +736,10 @@ function draw(t) {
       dot(...pos,4+9*(1-life),fade(0,.12,life)*(1-fade(.32,1,life))*.88,i%2?2:5);
     }
   }
+  drawGreeting(t);
+}
+
+function drawGreeting(t){
   ctx.globalCompositeOperation='source-over';
   ctx.save();
   ctx.translate(0,155);
@@ -665,6 +777,7 @@ const reset=document.querySelector('#reset');
 const viewOptions=new URLSearchParams(location.search);
 const renderMode=viewOptions.has('render');
 const previewMode=viewOptions.has('preview');
+const starDesign=viewOptions.get('design')==='starlight';
 let dedication;
 let greetingLines=[];
 const greetingFont='23px "PingFang SC", "Microsoft YaHei", sans-serif';
@@ -696,7 +809,7 @@ function applyCardOptions(hash){
   const name=options.get('to')?.trim();
   const message=Array.from(options.get('message')??defaultGreeting).slice(0,140).join('').trim();
   greetingLines=wrapGreeting(message);
-  const theme=options.get('theme');
+  const theme=options.get('theme')??(starDesign?'starlight':null);
   const color=options.get('color');
   dedication='To '+(name ? Array.from(name).slice(0,30).join('') : '亲爱的你');
   const preset=Object.hasOwn(palettePresets,theme)?palettePresets[theme]:null;

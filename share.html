@@ -24,7 +24,7 @@
   #status { min-height:1.5em; margin:.65rem 0 0 }
 </style>
 <main>
-  <h1>生成专属圣诞树链接</h1>
+  <h1 id="heading">生成专属圣诞树链接</h1>
   <div class="layout">
   <div>
   <form id="card-form">
@@ -88,7 +88,7 @@
   </div>
   <section class="scene">
     <h2>实时预览</h2>
-    <iframe id="scene" title="圣诞树实时预览" src="./?preview=1&palette=2"></iframe>
+    <iframe id="scene" title="圣诞树实时预览"></iframe>
   </section>
   </div>
 </main>
@@ -110,6 +110,16 @@
   const customControls=document.querySelector('#custom-controls');
   const colorField=document.querySelector('#custom-color');
   const scene=document.querySelector('#scene');
+  const starDesign=new URLSearchParams(location.search).get('design')==='starlight';
+  const sceneUrl=new URL('./',location.href);
+  sceneUrl.searchParams.set('preview','1');
+  sceneUrl.searchParams.set('palette','2');
+  if(starDesign){
+    document.querySelector('#heading').textContent='冬夜星愿贺卡';
+    themeField.insertBefore(new Option('月光银蓝','starlight',true,true),themeField.firstChild);
+    themeField.value='starlight';
+    sceneUrl.searchParams.set('design','starlight');
+  }
   const wording=document.querySelector('#wording');
   const messageField=document.querySelector('#message');
   const greetings=[
@@ -146,6 +156,7 @@
     updatePreview();
   }
   scene.addEventListener('load',updatePreview);
+  scene.src=sceneUrl.href;
   wording.addEventListener('change',()=>{
     if(wording.value==='custom')messageField.focus();
     else messageField.value=greetings[Number(wording.value)];
@@ -171,6 +182,7 @@
       return;
     }
     const url=new URL('./',location.href);
+    if(starDesign)url.searchParams.set('design','starlight');
     url.hash=options();
     urlField.value=preview.href=url.href;
     status.textContent='';
