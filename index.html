@@ -16,6 +16,8 @@
   canvas:focus-visible { outline:1px solid #b19564; outline-offset:-2px }
   footer { position:fixed; inset:auto 0 max(12px,env(safe-area-inset-bottom)); display:flex; align-items:center; justify-content:center; gap:12px; pointer-events:none; font-size:12px; color:#abc0c7 }
   button { pointer-events:auto; background:#241e1a; color:#fff5d4; border:1px solid #8c754f; border-radius:24px; padding:8px 14px; cursor:pointer }
+  .zoom-button { min-width:40px; min-height:40px; padding:4px 9px; font-size:19px }
+  .zoom-button:disabled { opacity:.42; cursor:default }
   [hidden] { display:none }
 </style>
 <div id="noel" data-composition-id="noel" data-width="1920" data-height="1080" data-duration="19">
@@ -23,6 +25,8 @@
 </div>
 <footer>
   <span id="hint">左右拖动旋转 · 上下拖动俯仰 · 松手继续自转</span>
+  <button type="button" id="zoom-out" class="zoom-button" aria-label="缩小圣诞树" hidden>−</button>
+  <button type="button" id="zoom-in" class="zoom-button" aria-label="放大圣诞树" hidden>+</button>
   <button id="reset" hidden>回到正面</button><button id="replay" hidden>重播</button>
 </footer>
 <script>const treeOptions = {"density": 0.5, "rotation": "auto", "speed": 8.0};
@@ -790,7 +794,7 @@ function drawTreeFlow(t){
   ctx.save();
   // A push through the star field settles into the interactive view.
   const approach=fade(2.05,5.8,t);
-  const scale=mix(.52,1,approach);
+  const scale=mix(.52,1,approach)*treeZoom;
   ctx.translate(846,530);
   ctx.scale(scale,scale);
   ctx.translate(-960,-530);
@@ -1025,6 +1029,9 @@ function drawPortraitScene(t){
   ctx.restore();
 
   ctx.save();
+  ctx.beginPath();
+  ctx.rect(0,0,canvas.width,layout.textTop-28);
+  ctx.clip();
   ctx.translate(mid,layout.top);
   ctx.scale(layout.treeScale,layout.treeScale);
   ctx.translate(-846,-22);
@@ -1321,6 +1328,13 @@ const viewOptions=new URLSearchParams(location.search);
 const renderMode=viewOptions.has('render');
 const previewMode=viewOptions.has('preview');
 const starDesign=viewOptions.get('design')==='starlight';
+const zoomEnabled=starDesign && !previewMode;
+const minZoom=.72,maxZoom=1.55;
+let treeZoom=1;
+const zoomOut=document.querySelector('#zoom-out');
+const zoomIn=document.querySelector('#zoom-in');
+zoomOut.hidden=zoomIn.hidden=!zoomEnabled;
+if(zoomEnabled)reset.textContent='复位';
 let dedication;
 let greetingLines=[];
 let portraitLines=[];
@@ -1337,7 +1351,7 @@ function updateViewport(){
   const height=portraitMode?Math.round(width*bounds.height/bounds.width):H;
   if(canvas.width!==width)canvas.width=width;
   if(canvas.height!==height)canvas.height=height;
-  document.querySelector('#hint').textContent=portraitMode?'拖动圣诞树':'左右拖动旋转 · 上下拖动俯仰 · 松手继续自转';
+  document.querySelector('#hint').textContent=portraitMode?'拖动 · 双指缩放':zoomEnabled?'拖动旋转 · 滚轮缩放':'左右拖动旋转 · 上下拖动俯仰 · 松手继续自转';
 }
 const greetingFont='23px "PingFang SC", "Microsoft YaHei", sans-serif';
 const defaultGreeting='圣诞快乐！\n但愿这个冬天，爱与好运同在，\n在无法预料的未来里，\n我们平安就好。';
@@ -1391,45 +1405,90 @@ function display(time) {
 }
 window.drawNoel=display;
 window.addEventListener('hf-seek',e=>display(e.detail.time));
-function updateView(yaw,pitch) {
+function updateViewControls(){
+  reset.hidden=Math.abs(Math.sin(camera.yaw/2))<.001 &&
+    Math.abs(camera.pitch-frontPitch)<.001 && Math.abs(treeZoom-1)<.001;
+  zoomOut.disabled=treeZoom<=minZoom;
+  zoomIn.disabled=treeZoom>=maxZoom;
+}
+function setTreeZoom(value){
+  treeZoom=Math.max(minZoom,Math.min(maxZoom,value));
+  updateViewControls();
+  if(renderMode)display(displayedTime);
+}
+function updateView(yaw,pitch){
   setView(yaw,pitch);
-  reset.hidden=Math.abs(Math.sin(camera.yaw/2))<.001 && Math.abs(camera.pitch-frontPitch)<.001;
+  updateViewControls();
   if(renderMode)display(displayedTime);
 }
 let drag=null;
+let pinch=null;
+const pointers=new Map();
+
+function pointDistance(){
+  const [a,b]=pointers.values();
+  return Math.max(12,Math.hypot(a.x-b.x,a.y-b.y));
+}
 canvas.addEventListener('pointerdown',event=>{
-  if(event.button!==0 || drag)return;
-  drag={id:event.pointerId,x:event.clientX,y:event.clientY};
+  if(event.button!==0 || pointers.size>=(zoomEnabled && event.pointerType==='touch'?2:1))return;
+  const point={id:event.pointerId,x:event.clientX,y:event.clientY};
+  pointers.set(event.pointerId,point);
   canvas.setPointerCapture(event.pointerId);
   canvas.classList.add('dragging');
+  if(pointers.size===2)pinch={distance:pointDistance(),zoom:treeZoom};
+  else drag=point;
 });
 canvas.addEventListener('pointermove',event=>{
-  if(!drag || drag.id!==event.pointerId)return;
+  const point=pointers.get(event.pointerId);
+  if(!point)return;
+  const dx=event.clientX-point.x,dy=event.clientY-point.y;
+  point.x=event.clientX;
+  point.y=event.clientY;
+  if(pinch){
+    setTreeZoom(pinch.zoom*pointDistance()/pinch.distance);
+    return;
+  }
   const scale=TAU/canvas.clientWidth;
-  updateView(camera.yaw+(event.clientX-drag.x)*scale,
-    camera.pitch+(event.clientY-drag.y)*scale*.48);
-  drag.x=event.clientX;
-  drag.y=event.clientY;
+  updateView(camera.yaw+dx*scale,camera.pitch+dy*scale*.48);
 });
 function endDrag(event){
-  if(drag?.id!==event.pointerId)return;
-  drag=null;
-  canvas.classList.remove('dragging');
+  if(!pointers.delete(event.pointerId))return;
+  pinch=null;
+  drag=pointers.values().next().value??null;
+  if(!drag)canvas.classList.remove('dragging');
 }
 for(const type of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(type,endDrag);
+if(zoomEnabled){
+  canvas.addEventListener('wheel',event=>{
+    event.preventDefault();
+    const pixels=event.deltaY*(event.deltaMode===1?18:event.deltaMode===2?180:1);
+    setTreeZoom(treeZoom*Math.exp(-pixels*.002));
+  },{passive:false});
+  zoomOut.onclick=()=>setTreeZoom(treeZoom/1.18);
+  zoomIn.onclick=()=>setTreeZoom(treeZoom*1.18);
+}
 canvas.addEventListener('keydown',event=>{
+  if(zoomEnabled && ['+','=','-'].includes(event.key)){
+    event.preventDefault();
+    setTreeZoom(treeZoom*(event.key==='-'?1/1.18:1.18));
+    return;
+  }
   const steps={ArrowLeft:[-.12,0],ArrowRight:[.12,0],ArrowUp:[0,-.04],ArrowDown:[0,.04]};
   if(!steps[event.key])return;
   event.preventDefault();
   const [dx,dy]=steps[event.key];
   updateView(camera.yaw+dx,camera.pitch+dy);
 });
-reset.onclick=()=>updateView(0,frontPitch);
+reset.onclick=()=>{
+  treeZoom=1;
+  updateView(0,frontPitch);
+};
 
 function play() {
   displayedTime=previewMode?17:0;
   cancelAnimationFrame(frameId);
   replay.hidden=true;
+  treeZoom=1;
   updateView(0,frontPitch);
   const start=performance.now()-displayedTime*1000;
   let previous=-1;
