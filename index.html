@@ -449,40 +449,107 @@ function energyDot(x,y,size,alpha,color=0){
   ctx.drawImage(warpLights[color],x-size/2,y-size/2,size,size);
 }
 
+function drawGatheringRibbons(t,alpha){
+  const opening=fade(.14,1.28,t);
+  for(let ribbon=0;ribbon<4;ribbon++){
+    const clock=t*(ribbon%2===0?.73:-.51)+ribbon*1.61;
+    const base=(128+ribbon*42)*(.44+.56*opening)+t*13;
+    for(let i=0;i<138;i++){
+      const u=i/137;
+      const a=clock+u*4.42;
+      const radius=base*(.72+.44*u)+12*Math.sin(a*2.4+ribbon);
+      const width=radius*(.59+.045*Math.sin(a*1.71+clock));
+      const ex=radius*Math.cos(a),ey=width*Math.sin(a);
+      const x=ex*.958+ey*.286,y=ey*.958-ex*.286;
+      const ripple=.35+.65*Math.sin(i*.18-t*3.8+ribbon)**2;
+      const opacity=alpha*ripple*fade(0,.24,u)*(1-fade(.73,1,u));
+      energyDot(x,y,(i%16===0?12:7)*(1-.09*ribbon),opacity,ribbon%3);
+    }
+  }
+}
+
 function drawWarp(t){
-  const strength=fade(.22,.88,t)*(1-fade(2.38,3.56,t));
-  if(!strength)return;
-  const travel=110*t+96*t*t;
-  const cx=850, cy=505;
+  const envelope=1-fade(2.95,3.75,t);
+  if(!envelope)return;
+  const charge=fade(0,.86,t)*(1-fade(1.55,2.58,t));
+  const thrust=fade(.66,1.62,t)*(1-fade(2.48,3.49,t));
+  const release=fade(1.95,2.37,t)*(1-fade(2.51,3.31,t));
+  const travel=68*t+128*t*t;
   ctx.save();
-  ctx.translate(cx,cy);
+  ctx.translate(850,505+144*fade(2.19,3.72,t));
   ctx.lineCap='round';
-  for(let i=0;i<410;i++){
+
+  energyDot(0,0,1080,charge*.16+thrust*.20,1);
+  energyDot(0,0,382,charge*.41+thrust*.32,0);
+
+  // Two opposed spirals feed the gate before the camera accelerates.
+  for(let i=0;i<188;i++){
     const [u,a,v,b,c]=sparks[i];
-    const depth=160+(u*1800+3600-travel)%1800;
-    const scale=800/depth;
-    const angle=a+t*.19+u*.80;
-    const radius=(82+v*465)*scale;
-    const x=Math.sin(angle)*radius,y=Math.cos(angle)*radius*.80;
-    const length=mix(.02,.46,1-fade(180,1200,depth))*strength;
-    ctx.strokeStyle=tone(c<.30?'#e1a270':'#ffe5b3');
-    ctx.globalAlpha=strength*mix(.11,.86,b)*fade(165,245,depth);
-    ctx.lineWidth=clamp(scale*.24)*2.5+.5;
+    const pull=fade(.02+u*.48,1.59+u*.29,t);
+    const radius=mix(478+v*580,40+v*122,pull);
+    const angle=a+pull*(2.15+v*2.1)+t*.20;
+    const opacity=charge*fade(0,.32,t+u*.19)*(.29+.67*b);
+    const [x,y]=[Math.cos(angle)*radius,Math.sin(angle)*radius*.65];
+    energyDot(x,y,6+17*c,opacity,i%3);
+    if(i%3===0){
+      const behind=angle-.045-.073*pull;
+      ctx.globalAlpha=opacity*.57;
+      ctx.strokeStyle=tone(c>.62?'#fff2d4':'#eab47a');
+      ctx.lineWidth=1.25+1.8*b;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(behind)*(radius+12),Math.sin(behind)*(radius+12)*.65);
+      ctx.lineTo(x,y);ctx.stroke();
+    }
+  }
+
+  for(let i=0;i<468;i++){
+    const [u,a,v,b,c]=sparks[i];
+    const depth=150+(u*1810+3620-travel)%1810;
+    const scale=790/depth;
+    const angle=a+t*.23+u*.63;
+    const radius=(69+v*510)*scale;
+    const length=mix(.032,.48,1-fade(155,1180,depth))*thrust*(.62+.38*c);
+    const x=Math.cos(angle)*radius,y=Math.sin(angle)*radius*.82;
+    const opacity=thrust*mix(.09,.73,b)*fade(153,247,depth);
+    const width=.65+clamp(scale*.31)*(i%7===0?6:2.5);
+    ctx.strokeStyle=tone(c<.28?'#e7af77':'#ffebbf');
+    ctx.lineWidth=width;
+    ctx.globalAlpha=opacity;
     ctx.beginPath();
-    ctx.moveTo(x*(1-length),y*(1-length));
-    ctx.lineTo(x,y);
+    const tail=angle-.10*length;
+    ctx.moveTo(Math.cos(tail)*radius*(1-length),Math.sin(tail)*radius*(1-length)*.82);
+    ctx.quadraticCurveTo(x*(1-length*.57),y*(1-length*.57),x,y);
     ctx.stroke();
-    if(i%4===0)energyDot(x,y,6+8*scale,strength*.52,2);
+    if(i%5===0)energyDot(x,y,7+8*scale,opacity*.71,2);
   }
-  const aperture=fade(.45,1.64,t)*(1-fade(2.24,3.09,t));
-  for(let i=0;i<3;i++){
-    ctx.globalAlpha=aperture*(.16-.035*i);
-    ctx.strokeStyle=tone('#ffdfae');
-    ctx.lineWidth=1.5+i*.5;
-    ctx.beginPath();ctx.ellipse(0,0,70+i*28+60*t,47+i*16+46*t,t*.34,0,TAU);ctx.stroke();
+
+  drawGatheringRibbons(t,charge*.84+thrust*.41);
+  energyDot(0,0,840,release*.24,1);
+  energyDot(0,0,430,release*.43,0);
+
+  // The release travels in staggered wisps, with an open edge and a dim tail.
+  for(let i=0;i<4;i++){
+    const age=t-2.07-i*.17;
+    if(age<=0 || age>1.68)continue;
+    const out=1-Math.exp(-2.13*age);
+    const radius=62+out*(670+i*81);
+    const opacity=fade(0,.18,age)*(1-fade(.33,1.64,age))*(.59-i*.085);
+    for(let mark=0;mark<100;mark++){
+      const [,a,v,b]=sparks[480+(mark+i*13)%180];
+      const angle=a+i*1.37+.24*out;
+      const cluster=fade(-.62,.74,Math.cos(angle*3.1+i*1.71));
+      const distance=radius*(.90+.17*v)+21*Math.sin(angle*2+i);
+      const x=Math.cos(angle)*distance,y=Math.sin(angle)*distance*.56;
+      energyDot(x*.958+y*.286,y*.958-x*.286,6+b*20,opacity*cluster*(.51+.44*v),i%3);
+    }
   }
-  energyDot(0,0,760,strength*.26,1);
-  energyDot(0,0,120+160*strength,strength*.78,2);
+
+  const beam=thrust*.14+release*.49;
+  ctx.save();ctx.scale(5.1,.18);
+  energyDot(0,0,245,beam,0);
+  ctx.restore();
+  energyDot(0,0,108+111*thrust,thrust*.49+release*.34,2);
+  starburst(0,0,19+30*thrust,thrust*.60+release*.23);
   ctx.restore();
 }
 
@@ -769,8 +836,8 @@ function drawStarScene(t){
   drawRingedPlanet(t);
   drawWarp(t);
   const afterglow=fade(2.2,2.65,t)*(1-fade(2.7,4.5,t));
-  energyDot(850,535,1140,afterglow*.44,1);
-  energyDot(850,535,430,afterglow*.66,0);
+  energyDot(850,615,960,afterglow*.18,1);
+  energyDot(850,615,350,afterglow*.16,0);
   drawTreeFlow(t);
 
   // The nearest drifting stars exaggerate the separation of depth layers.
