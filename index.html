@@ -8,6 +8,10 @@
   body { margin:0; background:#000; color:#f8edce; font:14px system-ui,sans-serif; display:grid; place-items:center; height:100dvh; overflow:hidden }
   canvas { width:100%; height:auto; display:block; touch-action:none; user-select:none; cursor:grab }
   #noel { position:relative; width:min(100vw,177.7778dvh); container-type:inline-size }
+  body.portrait #noel { width:100vw }
+  body.portrait canvas { height:100dvh }
+  body.portrait footer { margin-inline:10px; gap:9px }
+  body.portrait button { min-height:40px }
   canvas.dragging { cursor:grabbing }
   canvas:focus-visible { outline:1px solid #b19564; outline-offset:-2px }
   footer { position:fixed; inset:auto 0 max(12px,env(safe-area-inset-bottom)); display:flex; align-items:center; justify-content:center; gap:12px; pointer-events:none; font-size:12px; color:#abc0c7 }
@@ -860,10 +864,9 @@ function drawTreeFlow(t){
   ctx.restore();
 }
 
-function drawRingedPlanet(t){
+function drawRingedPlanet(t,x=340,y=316){
   const alpha=fade(3.7,6.9,t);
   if(!alpha)return;
-  const x=340,y=316;
   energyDot(x,y,390,.28*alpha,1);
   ctx.save();
   ctx.translate(x,y);ctx.rotate(-.39);
@@ -953,7 +956,7 @@ function drawLivingSky(t){
   ctx.restore();
 }
 
-function drawStarScene(t){
+function drawStarBackground(t){
   ctx.globalAlpha=1;
   ctx.globalCompositeOperation='source-over';
   drawSky(t);
@@ -964,14 +967,9 @@ function drawStarScene(t){
   ctx.fillStyle=twilight;ctx.fillRect(0,0,W,H);
   ctx.globalCompositeOperation='lighter';
   drawLivingSky(t);
-  drawRingedPlanet(t);
-  drawWarp(t);
-  const afterglow=fade(2.2,2.65,t)*(1-fade(2.7,4.5,t));
-  energyDot(850,615,960,afterglow*.18,1);
-  energyDot(850,615,350,afterglow*.16,0);
-  drawTreeFlow(t);
+}
 
-  // The nearest drifting stars exaggerate the separation of depth layers.
+function drawStarForeground(t){
   const foreground=fade(3.4,6.1,t);
   for(let i=0;i<80;i++){
     const [x,y,size,phase,speed]=stars[i];
@@ -979,7 +977,101 @@ function drawStarScene(t){
     const driftY=y+Math.sin(t*.6+phase)*22;
     energyDot(driftX,driftY,5+11*speed,foreground*(.09+.28*speed),i%4);
   }
+}
+
+function drawStarAnimation(t){
+  drawWarp(t);
+  const afterglow=fade(2.2,2.65,t)*(1-fade(2.7,4.5,t));
+  energyDot(850,615,960,afterglow*.18,1);
+  energyDot(850,615,350,afterglow*.16,0);
+  drawTreeFlow(t);
+}
+
+function drawStarScene(t){
+  if(portraitMode){
+    drawPortraitScene(t);
+    return;
+  }
+  drawStarBackground(t);
+  drawRingedPlanet(t);
+  drawStarAnimation(t);
+  drawStarForeground(t);
   drawGreeting(t+4);
+}
+
+function portraitLayout(){
+  const top=76;
+  const lineSpacing=52;
+  const linesHeight=Math.max(0,portraitLines.length-1)*lineSpacing;
+  const greetingHeight=portraitLines.length?241+linesHeight:154;
+  const lowerEdge=canvas.height-132;
+  const treeScale=Math.min(1.04,(lowerEdge-top-greetingHeight-84)/1050);
+  const treeEnd=top+1050*treeScale;
+  const textTop=treeEnd+Math.max(0,lowerEdge-treeEnd-greetingHeight)*.47;
+  return {top,treeScale,textTop,lineSpacing};
+}
+
+function drawPortraitScene(t){
+  const mid=canvas.width/2;
+  const layout=portraitLayout();
+
+  ctx.save();
+  const scale=canvas.height/H;
+  ctx.translate(mid,0);
+  ctx.scale(scale,scale);
+  ctx.translate(-W/2,0);
+  drawStarBackground(t);
+  drawStarForeground(t);
+  ctx.restore();
+
+  ctx.save();
+  ctx.translate(mid,layout.top);
+  ctx.scale(layout.treeScale,layout.treeScale);
+  ctx.translate(-846,-22);
+  ctx.globalCompositeOperation='lighter';
+  drawRingedPlanet(t,449,236);
+  drawStarAnimation(t);
+  ctx.restore();
+
+  const dusk=ctx.createLinearGradient(0,layout.textTop-48,0,canvas.height);
+  dusk.addColorStop(0,'rgba(15,9,12,0)');
+  dusk.addColorStop(.35,'rgba(15,9,12,.58)');
+  dusk.addColorStop(1,'rgba(10,6,12,.79)');
+  ctx.globalCompositeOperation='source-over';
+  ctx.globalAlpha=1;
+  ctx.fillStyle=dusk;
+  ctx.fillRect(0,layout.textTop-48,canvas.width,canvas.height-layout.textTop+48);
+  drawPortraitGreeting(t+4,mid,layout);
+}
+
+function drawPortraitGreeting(t,x,{textTop:y,lineSpacing}){
+  ctx.save();
+  ctx.textAlign='center';
+  const titleAlpha=fade(10,11.2,t);
+  ctx.shadowColor=tone('#e4ad67');
+  ctx.shadowBlur=17*titleAlpha;
+  text('Merry Christmas',x,y+80,'italic 82px Georgia, serif',tone('#fff1cc'),titleAlpha);
+  ctx.shadowBlur=0;
+  const rule=ctx.createLinearGradient(x-232,0,x+232,0);
+  rule.addColorStop(0,tone('#e7bc8200'));
+  rule.addColorStop(.5,tone('#e7bc82'));
+  rule.addColorStop(1,tone('#e7bc8200'));
+  ctx.globalAlpha=titleAlpha*.72;
+  ctx.fillStyle=rule;ctx.fillRect(x-232,y+102,464,2);
+  ctx.font=portraitNameFont;
+  const nameScale=Math.min(1,900/ctx.measureText(dedication).width);
+  ctx.save();
+  ctx.translate(x,y+164);
+  ctx.scale(nameScale,1);
+  text(dedication,0,0,portraitNameFont,tone('#fffaed'),fade(11.15,12,t));
+  ctx.restore();
+  portraitLines.forEach((line,i)=>{
+    const progress=clamp((t-12-i*.36)/.55);
+    const chars=Array.from(line);
+    text(chars.slice(0,Math.ceil(chars.length*progress)).join(''),x,y+232+lineSpacing*i,
+      portraitGreetingFont,tone('#f8ebd3'),fade(0,.33,progress));
+  });
+  ctx.restore();
 }
 
 function draw(t) {
@@ -1231,17 +1323,33 @@ const previewMode=viewOptions.has('preview');
 const starDesign=viewOptions.get('design')==='starlight';
 let dedication;
 let greetingLines=[];
+let portraitLines=[];
+const portraitMedia=matchMedia('(max-width: 850px) and (min-aspect-ratio: 1/3) and (max-aspect-ratio: 4/5)');
+let portraitMode=false;
+const portraitNameFont='48px "PingFang SC", "Microsoft YaHei", sans-serif';
+const portraitGreetingFont='42px "PingFang SC", "Microsoft YaHei", sans-serif';
+
+function updateViewport(){
+  portraitMode=starDesign && !previewMode && !renderMode && portraitMedia.matches;
+  document.body.classList.toggle('portrait',portraitMode);
+  const bounds=canvas.getBoundingClientRect();
+  const width=portraitMode?1080:W;
+  const height=portraitMode?Math.round(width*bounds.height/bounds.width):H;
+  if(canvas.width!==width)canvas.width=width;
+  if(canvas.height!==height)canvas.height=height;
+  document.querySelector('#hint').textContent=portraitMode?'拖动圣诞树':'左右拖动旋转 · 上下拖动俯仰 · 松手继续自转';
+}
 const greetingFont='23px "PingFang SC", "Microsoft YaHei", sans-serif';
 const defaultGreeting='圣诞快乐！\n但愿这个冬天，爱与好运同在，\n在无法预料的未来里，\n我们平安就好。';
 
-function wrapGreeting(message){
+function wrapGreeting(message,font=greetingFont,maxWidth=470){
   ctx.save();
-  ctx.font=greetingFont;
+  ctx.font=font;
   const wrap=content=>content.split(/\r?\n/).flatMap(paragraph=>{
     const lines=[];
     let line='';
     for(const char of paragraph){
-      if(line && ctx.measureText(line+char).width>470){
+      if(line && ctx.measureText(line+char).width>maxWidth){
         lines.push(line.trimEnd());
         line='';
       }
@@ -1260,6 +1368,7 @@ function applyCardOptions(hash){
   const name=options.get('to')?.trim();
   const message=Array.from(options.get('message')??defaultGreeting).slice(0,140).join('').trim();
   greetingLines=wrapGreeting(message);
+  if(starDesign)portraitLines=wrapGreeting(message,portraitGreetingFont,940);
   const theme=options.get('theme')??(starDesign?'starlight':null);
   const color=options.get('color');
   dedication='To '+(name ? Array.from(name).slice(0,30).join('') : '亲爱的你');
@@ -1339,6 +1448,8 @@ function play() {
 }
 replay.onclick=play;
 document.querySelector('footer').hidden=renderMode || previewMode;
+updateViewport();
+window.addEventListener('resize',updateViewport);
 if(renderMode)display(0);else play();
 
 </script>
