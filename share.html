@@ -113,10 +113,10 @@
   const starDesign=new URLSearchParams(location.search).get('design')==='starlight';
   const sceneUrl=new URL('./',location.href);
   sceneUrl.searchParams.set('preview','1');
-  sceneUrl.searchParams.set('palette',starDesign?'5':'2');
+  sceneUrl.searchParams.set('palette',starDesign?'6':'2');
   if(starDesign){
     document.querySelector('#heading').textContent='星流跃迁贺卡';
-    themeField.insertBefore(new Option('冰蓝星流','starlight',true,true),themeField.firstChild);
+    themeField.insertBefore(new Option('奶黄星流','starlight',true,true),themeField.firstChild);
     themeField.value='starlight';
     sceneUrl.searchParams.set('design','starlight');
   }

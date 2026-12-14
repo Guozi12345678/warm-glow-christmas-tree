@@ -60,7 +60,7 @@ function plane(y) {
 let seed = 121225;
 const rand = () => ((seed = (Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
 // Recolor the scene materials in HSL so the selected hue is used directly.
-const palettePresets={starlight:'#a9b9ee',ice:'#9cd3fa',rose:'#eda6b9',mint:'#93ddc1'};
+const palettePresets={starlight:'#ecdbb0',ice:'#9cd3fa',rose:'#eda6b9',mint:'#93ddc1'};
 const needleReference=(217+154)/510;
 let palette=null;
 let activeColor;
@@ -105,7 +105,7 @@ function usePalette(color){
   curtainRays=curtainColors.map(makeCurtainRay);
   paintSky();
   if(starDesign){
-    const colors=['#69ddff','#9d94ff','#d8f5ff','#4688ec'];
+    const colors=['#ffe7b0','#f3c686','#fff6e1','#dec493'];
     warpLights=colors.map(color=>sprite(activeColor===palettePresets.starlight?color:tone(color)));
   }
 }
@@ -465,7 +465,7 @@ function drawWarp(t){
     const radius=(82+v*465)*scale;
     const x=Math.sin(angle)*radius,y=Math.cos(angle)*radius*.80;
     const length=mix(.02,.46,1-fade(180,1200,depth))*strength;
-    ctx.strokeStyle=tone(c<.30?'#a889ff':'#96d9ff');
+    ctx.strokeStyle=tone(c<.30?'#e1a270':'#ffe5b3');
     ctx.globalAlpha=strength*mix(.11,.86,b)*fade(165,245,depth);
     ctx.lineWidth=clamp(scale*.24)*2.5+.5;
     ctx.beginPath();
@@ -477,7 +477,7 @@ function drawWarp(t){
   const aperture=fade(.45,1.64,t)*(1-fade(2.24,3.09,t));
   for(let i=0;i<3;i++){
     ctx.globalAlpha=aperture*(.16-.035*i);
-    ctx.strokeStyle=tone('#a4dcff');
+    ctx.strokeStyle=tone('#ffdfae');
     ctx.lineWidth=1.5+i*.5;
     ctx.beginPath();ctx.ellipse(0,0,70+i*28+60*t,47+i*16+46*t,t*.34,0,TAU);ctx.stroke();
   }
@@ -536,7 +536,7 @@ function drawCrystalOrnaments(t,formed,foreground){
     });
     const top=project(x,y-o.size*.79,z);
     const bottom=project(x,y+o.size*1.12,z);
-    const colors=o.warm?['#ffe9b8','#dcb794','#8d699f']:['#e2fbff','#7fcbf9','#62559f'];
+    const colors=o.warm?['#fff1c7','#ecbd83','#9e6546']:['#fff9e4','#e9d3aa','#9d7956'];
     ctx.save();
     ctx.globalCompositeOperation='source-over';
     ctx.globalAlpha=opacity;
@@ -557,7 +557,7 @@ function drawVortex(t,alpha){
   plane(920);
   for(let lane=0;lane<4;lane++){
     const orbit=170+lane*74;
-    ctx.strokeStyle=tone(lane%2?'#a085fb':'#84d9ff');
+    ctx.strokeStyle=tone(lane%2?'#f1bc91':'#ffe1ac');
     for(let section=0;section<3;section++){
       const angle=section*TAU/3+(lane%2?-.20:.26)*t+lane*1.5;
       ctx.globalAlpha=alpha*(.32-lane*.047);
@@ -592,7 +592,54 @@ function drawRisingSparks(t,formed){
       const [ex,ey]=flowPoint(Math.max(0,u-.016),a-.12,radius+5);
       ctx.beginPath();ctx.moveTo(ex,ey);ctx.lineTo(x,y);
       ctx.globalAlpha=opacity*.42;ctx.lineWidth=1+near;
-      ctx.strokeStyle=tone('#95dfff');ctx.stroke();
+      ctx.strokeStyle=tone('#ffe6b9');ctx.stroke();
+    }
+  }
+}
+
+function drawFormationBurst(t){
+  const time=t-5.35;
+  if(time<0 || time>2.65)return;
+  for(let i=0;i<180;i++){
+    const [u,a,v,b]=sparks[195+i];
+    const age=time-u*.48;
+    if(age<0)continue;
+    const trail=Math.min(.19,age);
+    for(let mark=3;mark>=0;mark--){
+      const step=age-trail*mark/3;
+      const open=1-Math.exp(-1.65*step);
+      const r=65+open*(136+423*v);
+      const y=502-open*(65+b*305)+age*age*27;
+      const spin=a+open*.88;
+      const fadeOut=1-fade(.67,2.14,age);
+      energyDot(...project(Math.sin(spin)*r,y,Math.cos(spin)*r),
+        mark===0?10+16*b:6+4*b,fade(0,.07,age)*fadeOut*(1-.24*mark)*.78,i%3);
+    }
+  }
+
+  // A broad expanding halo marks the instant the tree comes together.
+  const halo=fade(0,.14,time)*(1-fade(.24,1.4,time));
+  const radius=135+370*fade(0,1.7,time);
+  ctx.save();plane(753);
+  ctx.strokeStyle=tone('#ffe9bc');
+  ctx.globalAlpha=halo*.63;ctx.lineWidth=2.2;
+  ctx.beginPath();ctx.arc(0,0,radius,0,TAU);ctx.stroke();
+  ctx.restore();
+}
+
+function drawRibbonComets(t,formed){
+  for(let i=0;i<5;i++){
+    const head=(t*(.13+i*.009)+i/5)%1;
+    for(let tail=19;tail>=0;tail--){
+      const u=head-tail*.00165;
+      if(u<0 || u>formed)continue;
+      const angle=u*TAU*(3.2+i*.16)+i*TAU/5-t*(.36+i*.045);
+      const radius=canopyRadius(u)*(1+.028*Math.sin(u*28+i));
+      const near=proximity(angle,radius);
+      const brightness=fade(0,.038,u)*(1-fade(.94,1,u))*mix(.29,.93,near);
+      const [x,y]=flowPoint(u,angle,radius);
+      energyDot(x,y,tail===0?42+12*near:14+10*near,brightness*(1-tail/20),i%3);
+      if(tail===0)starburst(x,y,8+10*near,brightness);
     }
   }
 }
@@ -621,6 +668,7 @@ function drawTreeFlow(t){
   }
   ctx.restore();
   drawVortex(t,core);
+  drawFormationBurst(t);
   drawEnergyCore(t,formed);
   drawCrystalOrnaments(t,formed,false);
 
@@ -659,10 +707,12 @@ function drawTreeFlow(t){
     }
   }
 
+  drawRibbonComets(t,formed);
   drawRisingSparks(t,formed);
   drawCrystalOrnaments(t,formed,true);
   const [topX,topY]=project(0,89,0);
   const topper=fade(.87,1,formed);
+  energyDot(topX,topY,296,topper*.36,1);
   energyDot(topX,topY,178+55*Math.sin(t*1.7)**2,topper*.78,0);
   energyDot(topX,topY,56,topper,2);
   starburst(topX,topY,32,topper);
@@ -681,7 +731,7 @@ function drawRingedPlanet(t){
   energyDot(x,y,390,.28*alpha,1);
   ctx.save();
   ctx.translate(x,y);ctx.rotate(-.39);
-  ctx.strokeStyle=tone('#aaa8ee');
+  ctx.strokeStyle=tone('#e8c6a3');
   const drawRings=(start,end)=>{
     for(let band=0;band<6;band++){
       ctx.globalAlpha=alpha*(.29-.037*band);
@@ -692,9 +742,9 @@ function drawRingedPlanet(t){
   drawRings(Math.PI,TAU);
   ctx.globalCompositeOperation='source-over';
   const planet=ctx.createRadialGradient(-25,-32,4,0,0,69);
-  planet.addColorStop(0,tone('#d8dafa'));
-  planet.addColorStop(.43,tone('#858ccc'));
-  planet.addColorStop(1,'#1a2148');
+  planet.addColorStop(0,tone('#fff0cf'));
+  planet.addColorStop(.43,tone('#a8745e'));
+  planet.addColorStop(1,tone('#2a1d29'));
   ctx.globalAlpha=alpha*.90;ctx.fillStyle=planet;
   ctx.beginPath();ctx.arc(0,0,67,0,TAU);ctx.fill();
   ctx.globalCompositeOperation='lighter';
@@ -711,9 +761,9 @@ function drawStarScene(t){
   ctx.globalCompositeOperation='source-over';
   drawSky(t);
   const twilight=ctx.createLinearGradient(0,0,0,H);
-  twilight.addColorStop(0,'rgba(3,8,24,.61)');
-  twilight.addColorStop(.65,'rgba(5,10,25,.34)');
-  twilight.addColorStop(1,'rgba(2,4,15,.67)');
+  twilight.addColorStop(0,'rgba(11,7,14,.62)');
+  twilight.addColorStop(.65,'rgba(14,9,12,.34)');
+  twilight.addColorStop(1,'rgba(10,6,12,.67)');
   ctx.fillStyle=twilight;ctx.fillRect(0,0,W,H);
   ctx.globalCompositeOperation='lighter';
   drawRingedPlanet(t);
