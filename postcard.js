@@ -34,8 +34,8 @@ export function createPostcard(canvas, filter, name, message, url) {
   ctx.roundRect(28, 28, 844, 850, 24);
   ctx.clip();
   ctx.filter = filter;
-  const fanDesign = new URL(url).searchParams.get('design') === 'starlight';
-  if (fanDesign) ctx.drawImage(canvas, 319, 43, 1034, 1018, 28, 28, 844, 850);
+  const alternateDesign = new URL(url).searchParams.get('design') === 'starlight';
+  if (alternateDesign) ctx.drawImage(canvas, 319, 43, 1034, 1018, 28, 28, 844, 850);
   else ctx.drawImage(canvas, 525, 70, 870, 910, 28, 28, 844, 850);
   ctx.restore();
 
