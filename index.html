@@ -509,6 +509,94 @@ function drawEnergyCore(t,formed){
   }
 }
 
+const crystalOrnaments=Array.from({length:44},(_,i)=>{
+  const [seedHeight,angle,offset,size,color]=sparks[225+i];
+  const h=.08+.79*seedHeight;
+  return {h,angle:angle+2.4*h,r:canopyRadius(h)*(.84+.19*offset),size:7+14*size**1.6,warm:color>.78};
+});
+
+function drawCrystalOrnaments(t,formed,foreground){
+  const envelope=fade(.58,1,formed);
+  for(const o of crystalOrnaments){
+    const angle=o.angle+t*.17;
+    const depth=Math.cos(angle+camera.yaw)*o.r;
+    if((depth>=0)!==foreground)continue;
+    const x=Math.sin(angle)*o.r,z=Math.cos(angle)*o.r;
+    const y=857-745*o.h+5*Math.sin(t*1.6+o.angle);
+    const front=fade(-380,380,depth);
+    const [px,py]=project(x,y,z);
+    const pulse=.62+.38*Math.sin(t*2.1+o.angle)**2;
+    const opacity=mix(.33,.95,front)*envelope*pulse;
+    energyDot(px,py,o.size*5.4,opacity*.36,o.warm?1:0);
+
+    const rotation=t*.88+o.angle;
+    const corners=Array.from({length:4},(_,i)=>{
+      const a=rotation+i*TAU/4;
+      return project(x+Math.sin(a)*o.size,y,z+Math.cos(a)*o.size);
+    });
+    const top=project(x,y-o.size*.79,z);
+    const bottom=project(x,y+o.size*1.12,z);
+    const colors=o.warm?['#ffe9b8','#dcb794','#8d699f']:['#e2fbff','#7fcbf9','#62559f'];
+    ctx.save();
+    ctx.globalCompositeOperation='source-over';
+    ctx.globalAlpha=opacity;
+    for(let i=0;i<4;i++){
+      const face=rotation+(i+.5)*TAU/4+camera.yaw;
+      if(Math.cos(face)<0)continue;
+      const j=(i+1)%4;
+      poly([top,corners[i],corners[j]],tone(colors[Math.sin(face)>.14?0:1]));
+      poly([bottom,corners[j],corners[i]],tone(colors[Math.sin(face)>.14?1:2]));
+    }
+    ctx.restore();
+    if(front>.58 && pulse>.91)starburst(top[0],top[1],o.size*.50,opacity*.76);
+  }
+}
+
+function drawVortex(t,alpha){
+  ctx.save();
+  plane(920);
+  for(let lane=0;lane<4;lane++){
+    const orbit=170+lane*74;
+    ctx.strokeStyle=tone(lane%2?'#a085fb':'#84d9ff');
+    for(let section=0;section<3;section++){
+      const angle=section*TAU/3+(lane%2?-.20:.26)*t+lane*1.5;
+      ctx.globalAlpha=alpha*(.32-lane*.047);
+      ctx.lineWidth=2.4-lane*.30;
+      ctx.beginPath();
+      ctx.arc(0,0,orbit,angle,angle+.73+lane*.08);
+      ctx.stroke();
+      for(let i=0;i<16;i++){
+        const u=i/15;
+        const head=angle+.73+lane*.08-u*.27;
+        energyDot(orbit*Math.cos(head),orbit*Math.sin(head),i===0?29:12,
+          alpha*(1-u)*.58,lane%2);
+      }
+    }
+  }
+  ctx.restore();
+}
+
+function drawRisingSparks(t,formed){
+  const light=fade(.4,.94,formed);
+  for(let i=0;i<138;i++){
+    const [,angle,speed,width,bias]=sparks[415+i];
+    const life=(bias+t*(.12+.16*speed))%1;
+    const u=life*.81;
+    const a=angle+life*(2.9+speed*3.7);
+    const radius=canopyRadius(u)*(.93+width*.27)+(1-life)*55;
+    const near=proximity(a,radius);
+    const opacity=light*fade(0,.09,life)*(1-fade(.78,1,life))*mix(.22,.95,near);
+    const [x,y]=flowPoint(u,a,radius);
+    energyDot(x,y,5+width*10,opacity,i%3);
+    if(i%8===0){
+      const [ex,ey]=flowPoint(Math.max(0,u-.016),a-.12,radius+5);
+      ctx.beginPath();ctx.moveTo(ex,ey);ctx.lineTo(x,y);
+      ctx.globalAlpha=opacity*.42;ctx.lineWidth=1+near;
+      ctx.strokeStyle=tone('#95dfff');ctx.stroke();
+    }
+  }
+}
+
 function drawTreeFlow(t){
   const formed=fade(2.00,5.95,t);
   if(formed<=0)return;
@@ -532,7 +620,9 @@ function drawTreeFlow(t){
     }
   }
   ctx.restore();
+  drawVortex(t,core);
   drawEnergyCore(t,formed);
+  drawCrystalOrnaments(t,formed,false);
 
   // Build the canopy from moving grains stored in world space.
   const grains=[];
@@ -569,11 +659,50 @@ function drawTreeFlow(t){
     }
   }
 
+  drawRisingSparks(t,formed);
+  drawCrystalOrnaments(t,formed,true);
   const [topX,topY]=project(0,89,0);
   const topper=fade(.87,1,formed);
   energyDot(topX,topY,178+55*Math.sin(t*1.7)**2,topper*.78,0);
   energyDot(topX,topY,56,topper,2);
   starburst(topX,topY,32,topper);
+  for(let i=0;i<12;i++){
+    const a=i*TAU/12+t*.25;
+    const radius=28+5*Math.sin(t*.9);
+    energyDot(topX+Math.cos(a)*radius,topY+Math.sin(a)*radius*.45,5,topper*.61,i%3);
+  }
+  ctx.restore();
+}
+
+function drawRingedPlanet(t){
+  const alpha=fade(3.7,6.9,t);
+  if(!alpha)return;
+  const x=340,y=316;
+  energyDot(x,y,390,.28*alpha,1);
+  ctx.save();
+  ctx.translate(x,y);ctx.rotate(-.39);
+  ctx.strokeStyle=tone('#aaa8ee');
+  const drawRings=(start,end)=>{
+    for(let band=0;band<6;band++){
+      ctx.globalAlpha=alpha*(.29-.037*band);
+      ctx.lineWidth=band%2?1.2:2.1;
+      ctx.beginPath();ctx.ellipse(0,0,108+8*band,25+3*band,0,start,end);ctx.stroke();
+    }
+  };
+  drawRings(Math.PI,TAU);
+  ctx.globalCompositeOperation='source-over';
+  const planet=ctx.createRadialGradient(-25,-32,4,0,0,69);
+  planet.addColorStop(0,tone('#d8dafa'));
+  planet.addColorStop(.43,tone('#858ccc'));
+  planet.addColorStop(1,'#1a2148');
+  ctx.globalAlpha=alpha*.90;ctx.fillStyle=planet;
+  ctx.beginPath();ctx.arc(0,0,67,0,TAU);ctx.fill();
+  ctx.globalCompositeOperation='lighter';
+  drawRings(0,Math.PI);
+  for(let i=0;i<24;i++){
+    const angle=i*TAU/24+t*.04;
+    energyDot(Math.cos(angle)*155,Math.sin(angle)*41,5+3*(i%3),alpha*.42,i%3);
+  }
   ctx.restore();
 }
 
@@ -587,7 +716,11 @@ function drawStarScene(t){
   twilight.addColorStop(1,'rgba(2,4,15,.67)');
   ctx.fillStyle=twilight;ctx.fillRect(0,0,W,H);
   ctx.globalCompositeOperation='lighter';
+  drawRingedPlanet(t);
   drawWarp(t);
+  const afterglow=fade(2.2,2.65,t)*(1-fade(2.7,4.5,t));
+  energyDot(850,535,1140,afterglow*.44,1);
+  energyDot(850,535,430,afterglow*.66,0);
   drawTreeFlow(t);
 
   // The nearest drifting stars exaggerate the separation of depth layers.
