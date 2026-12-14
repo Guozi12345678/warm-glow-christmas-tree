@@ -113,10 +113,10 @@
   const starDesign=new URLSearchParams(location.search).get('design')==='starlight';
   const sceneUrl=new URL('./',location.href);
   sceneUrl.searchParams.set('preview','1');
-  sceneUrl.searchParams.set('palette','2');
+  sceneUrl.searchParams.set('palette',starDesign?'3':'2');
   if(starDesign){
-    document.querySelector('#heading').textContent='冬夜星愿贺卡';
-    themeField.insertBefore(new Option('月光银蓝','starlight',true,true),themeField.firstChild);
+    document.querySelector('#heading').textContent='银叶圣诞贺卡';
+    themeField.insertBefore(new Option('霜蓝银叶','starlight',true,true),themeField.firstChild);
     themeField.value='starlight';
     sceneUrl.searchParams.set('design','starlight');
   }
@@ -196,7 +196,7 @@
     const message=messageField.value.trim();
     makeCard.disabled=true;
     try{
-      const {createPostcard}=await import('./postcard.js?v=2');
+      const {createPostcard}=await import('./postcard.js?v=3');
       if(result.hidden || urlField.value!==cardUrl)return;
       const view=scene.contentWindow;
       view.applyCardOptions(cardOptions);

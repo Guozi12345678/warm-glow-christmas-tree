@@ -104,6 +104,7 @@ function usePalette(color){
   pineSprays=pineColors.map(colors=>pineSpray(colors.map(tone)));
   curtainRays=curtainColors.map(makeCurtainRay);
   paintSky();
+  if(starDesign)fanLeaves=fanColors.map(makeFanLeaf);
 }
 function sprite(color) {
   const c = document.createElement('canvas'); c.width = c.height = 64;
@@ -439,95 +440,138 @@ function starburst(x,y,r,alpha){
   ctx.closePath();ctx.fill();
 }
 
+const fanColors=[
+  ['#55463d','#8b745b','#af9f82'],
+  ['#746045','#c1a780','#ead8b2'],
+  ['#9c825b','#ddc69a','#fff1d7']
+];
+let fanLeaves;
+function makeFanLeaf(colors){
+  const leaf=document.createElement('canvas');
+  leaf.width=100;leaf.height=106;
+  const brush=leaf.getContext('2d');
+  const gradient=brush.createLinearGradient(50,89,50,10);
+  gradient.addColorStop(0,tone(colors[0]));
+  gradient.addColorStop(.71,tone(colors[1]));
+  gradient.addColorStop(1,tone(colors[2]));
+  brush.fillStyle=gradient;
+  brush.beginPath();
+  brush.moveTo(50,87);
+  brush.bezierCurveTo(38,74,11,62,5,39);
+  brush.bezierCurveTo(1,28,14,29,16,22);
+  brush.bezierCurveTo(19,15,27,20,32,13);
+  brush.bezierCurveTo(38,5,47,10,50,19);
+  brush.bezierCurveTo(54,10,61,6,68,13);
+  brush.bezierCurveTo(72,20,80,15,84,22);
+  brush.bezierCurveTo(88,29,99,28,95,39);
+  brush.bezierCurveTo(89,62,62,74,50,87);
+  brush.closePath();brush.fill();
+  brush.strokeStyle=tone(colors[2]);
+  brush.lineWidth=1.3;
+  brush.globalAlpha=.56;
+  brush.stroke();
+  brush.beginPath();
+  for(let i=0;i<13;i++){
+    const offset=(i-6)/6;
+    brush.moveTo(50,85);
+    brush.quadraticCurveTo(50+offset*16,48,50+offset*42,23+22*offset*offset);
+  }
+  brush.moveTo(50,84);brush.lineTo(47,104);
+  brush.stroke();
+  return leaf;
+}
+
+const fanBoughs=[];
+for(let tier=0;tier<11;tier++){
+  const count=24-tier;
+  for(let index=0;index<count;index++){
+    const p=particles[(tier*211+index*97)%particles.length];
+    const h=.045+tier*.088+(p.rise-.5)*.042;
+    fanBoughs.push({
+      h,
+      angle:index*TAU/count+tier*2.399+p.spread*.25,
+      span:456*(1-h)**.92*(.83+.22*p.rise),
+      phase:p.p
+    });
+  }
+}
+
 function drawStarScene(t){
   ctx.globalAlpha=1;
   ctx.globalCompositeOperation='source-over';
   drawSky(t);
-  const dark=ctx.createLinearGradient(0,0,0,H);
-  dark.addColorStop(0,'rgba(9,14,42,.61)');
-  dark.addColorStop(.62,'rgba(11,17,44,.25)');
-  dark.addColorStop(1,'rgba(5,9,24,.55)');
-  ctx.fillStyle=dark;ctx.fillRect(0,0,W,H);
-  ctx.globalCompositeOperation='lighter';
+  const twilight=ctx.createLinearGradient(0,0,0,H);
+  twilight.addColorStop(0,'rgba(9,14,39,.42)');
+  twilight.addColorStop(.72,'rgba(11,17,44,.18)');
+  twilight.addColorStop(1,'rgba(5,9,24,.60)');
+  ctx.fillStyle=twilight;ctx.fillRect(0,0,W,H);
 
-  // A crescent and sparse constellation stay fixed as the tree revolves.
-  dot(438,280,292,.23,1);
-  ctx.globalAlpha=.82;
-  ctx.fillStyle=tone('#fff1cc');
-  ctx.beginPath();
-  ctx.arc(438,280,63,-1.74,1.56,true);
-  ctx.bezierCurveTo(393,318,399,251,427,218);
-  ctx.closePath();ctx.fill();
-  const constellation=[[242,420],[320,380],[386,437],[470,416],[555,491],[620,455]];
-  ctx.globalAlpha=.18;
-  ctx.strokeStyle=tone('#ead5a1');ctx.lineWidth=1.15;
-  ctx.beginPath();
-  for(const [x,y] of constellation)ctx.lineTo(x,y);
-  ctx.stroke();
-  constellation.forEach(([x,y],i)=>{
-    const twinkle=.68+.22*Math.sin(t*1.6+i*2.1);
-    dot(x,y,22,.48*twinkle,2);
-    starburst(x,y,i===2?8:4,twinkle);
-  });
+  const [moonX,moonY]=[312,215];
+  dot(moonX,moonY,430,.22,1);
+  const moon=ctx.createRadialGradient(moonX-17,moonY-23,12,moonX,moonY,78);
+  moon.addColorStop(0,tone('#fff7e7'));moon.addColorStop(1,tone('#ddc9a5'));
+  ctx.globalAlpha=.88;ctx.fillStyle=moon;
+  ctx.beginPath();ctx.arc(moonX,moonY,78,0,TAU);ctx.fill();
 
-  const formed=fade(.15,5.1,t);
-  const glow=fade(.1,1,t);
-  ctx.save();plane(866);
-  dot(0,0,840,.10*glow,0);
-  ctx.strokeStyle=tone('#eee1c6');ctx.lineWidth=1.3;
-  for(let ring=0;ring<3;ring++){
-    ctx.globalAlpha=(.25-.058*ring)*glow;
-    ctx.beginPath();ctx.arc(0,0,300+46*ring,0,TAU);ctx.stroke();
-  }
-  for(let i=0;i<64;i++){
-    const a=i*TAU/64+t*.043;
-    dot(392*Math.cos(a),392*Math.sin(a),i%8===0?13:5,glow*.7,2);
-  }
+  ctx.save();
+  ctx.translate(-124,69);
+  ctx.scale(1,.87);
+  const glow=fade(.2,2.3,t);
+  dot(...project(0,941,0),850,.15*glow,0);
+  ctx.save();ctx.translate(0,35);
+  drawTrunk(t+1.15);
   ctx.restore();
 
-  for(const p of particles){
-    const visible=fade(p.h-.13,p.h+.03,formed)*glow;
-    if(!visible)continue;
-    const radius=331*Math.pow(1-p.h,.88)*p.r;
-    const angle=p.a+.22*Math.sin(p.h*8+p.p);
-    const x=radius*Math.sin(angle), z=radius*Math.cos(angle);
-    const front=proximity(angle,radius);
-    const light=.64+.36*Math.sin(p.p+t*(1.35+.70*p.rise));
-    dot(...project(x,819-630*p.h,z),(p.s*.76+1)*mix(.8,1.23,front),
-      visible*light*mix(.25,.85,front),p.c%3);
+  const shoots=[];
+  ctx.strokeStyle=tone('#826f56');
+  for(const b of fanBoughs){
+    const grown=fade(.25+b.h*2.1,.9+b.h*2.6,t);
+    if(!grown)continue;
+    const angle=b.angle+.035*Math.sin(t*.92+b.phase);
+    ctx.globalAlpha=grown*.44;
+    ctx.lineWidth=mix(3.2,1.1,b.h);
+    ctx.beginPath();
+    const baseY=808-b.h*761;
+    ctx.moveTo(...project(0,baseY-21,0));
+    ctx.quadraticCurveTo(...project(Math.sin(angle)*b.span*.59*grown,baseY-29,Math.cos(angle)*b.span*.59*grown),
+      ...project(Math.sin(angle)*b.span*grown,baseY+25*(1-b.h),Math.cos(angle)*b.span*grown));
+    ctx.stroke();
+    for(let j=0;j<6;j++){
+      const u=(j+1)/6;
+      const radial=b.span*u*grown;
+      const a=angle+.17*Math.sin(j*2.1+b.phase)*(1-u*.55);
+      const x=Math.sin(a)*radial;
+      const z=Math.cos(a)*radial;
+      const y=801-b.h*761+28*u*u*(1-b.h)-17*Math.sin(j*2.3+b.phase);
+      const depth=z*cosYaw-x*sinYaw;
+      const [px,py]=project(x,y,z);
+      const near=fade(-300,355,depth);
+      const size=(86-42*b.h)*(1-.22*u)*mix(.78,1.32,near)*grown*(.90+.20*Math.sin(j*1.7+b.phase)**2);
+      shoots.push({px,py,depth,near,size,grown,phase:b.phase+j,tilt:Math.sin(a+camera.yaw)*(.50+u*.65)});
+    }
   }
+  shoots.sort((a,b)=>a.depth-b.depth);
+  for(const {px,py,near,size,grown,phase,tilt} of shoots){
+    const leaf=fanLeaves[Math.min(2,Math.floor(near*3))];
+    ctx.save();
+    ctx.translate(px,py);
+    ctx.rotate(tilt+.12*Math.sin(t*1.2+phase));
+    ctx.globalAlpha=grown*mix(.77,1,near);
+    ctx.drawImage(leaf,-size/2,-size*.72,size,size);
+    ctx.restore();
+  }
+  const [tipX,tipY]=project(0,73,0);
+  const tipLight=fade(2.5,3.5,t);
+  ctx.globalCompositeOperation='lighter';
+  dot(tipX,tipY,136,tipLight*.41,2);
+  starburst(tipX,tipY,25,tipLight);
+  ctx.restore();
 
-  // Two ribbons of starlight spiral around the particle canopy.
-  for(let strand=0;strand<2;strand++){
-    for(let i=0;i<520;i++){
-      const u=i/519;
-      if(u>formed)break;
-      const angle=u*TAU*4.35+strand*Math.PI;
-      const radius=338*Math.pow(1-u,.87);
-      const front=proximity(angle,radius);
-      const light=.57+.43*Math.cos(t*2.5-u*TAU*3+strand*.7);
-      const [x,y]=project(Math.sin(angle)*radius,828-639*u,Math.cos(angle)*radius);
-      dot(x,y,(strand?8:16)*mix(.7,1.35,front),mix(.16,.71,front)*light,strand?2:0);
-      if(i%47===0)starburst(x,y,5.5+6*front,front*light*.78);
-    }
+  for(const [x,y,size,phase,speed] of stars){
+    const driftY=(y+t*(17+42*speed))%H;
+    const driftX=x+35*Math.sin(t*.36+phase);
+    dot(driftX,driftY,size*(.7+.65*speed),.23+.32*speed,4);
   }
-  for(let i=0;i<3;i++){
-    const head=(t*.14+i/3)%1;
-    for(let tail=11;tail>=0;tail--){
-      const u=head-tail*.003;
-      if(u<0 || u>formed)continue;
-      const a=u*TAU*4.35;
-      const radius=338*Math.pow(1-u,.87);
-      const opacity=(1-tail/12)*fade(0,.055,u)*(1-fade(.94,1,u));
-      const point=project(Math.sin(a)*radius,828-639*u,Math.cos(a)*radius);
-      dot(...point,tail===0?37:13,opacity*mix(.35,.92,proximity(a,radius)),2);
-    }
-  }
-  const [x,y]=project(0,171,0);
-  const topper=fade(.86,1,formed);
-  dot(x,y,171+31*Math.sin(t*1.65),topper*.58,2);
-  starburst(x,y,32,topper);
-  starburst(x,y,15,topper);
   drawGreeting(t+6);
 }
 
